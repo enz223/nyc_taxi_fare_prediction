@@ -1,5 +1,5 @@
-# nyc_taxi_fare_prediction
-DB Final Project
+# NYC Taxi Fare Prediction
+DB Final Project: Evelyn Zhang, Helen Deng, Grace Liu
 
 ## Project Overview
 
