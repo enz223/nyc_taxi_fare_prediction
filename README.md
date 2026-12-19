@@ -55,7 +55,7 @@ Average fares increased from $9.94 in 2009 to $12.92 in 2015, an increase of app
 
 ### Fare by Hour and Day of Week
 
-Average fares show variation in average fares, including a pronounced peak around hour 5 of the original timestamp. This should not be interpreted as 5 a.m. New York local time without confirming the timestamp convention.
+Average fares show variation in average fares, including a pronounced peak around hour 5 of the original timestamp. 
 
 Average fares are relatively consistent across weekdays, with Sunday having the highest average and Saturday the lowest. Passenger count also shows relatively small differences in average fares.
 
@@ -118,9 +118,51 @@ Predicted fares generally align with actual fares, particularly for lower-priced
 - The neural network does not include year, despite historical fare changes.
 - The pretrained model's training-data overlap with our test set has not been verified. Future work should use an independent dataset and a chronological test split to assess generalization.
 
-## Conclusion
+## Conclusion & Next Steps
 
-Distance is a strong predictor of NYC taxi fares, and linear regression provides a competitive and interpretable approach. Fine-tuning a pretrained neural network produced the lowest observed test RMSE, although its improvement over full linear regression was relatively modest. The results demonstrate the value of feature engineering, benchmarking, and adapting pretrained models to tabular regression tasks.
+Distance is a strong predictor of NYC taxi fares, and linear regression provides a competitive and interpretable approach. Fine-tuning a pretrained neural network produced the lowest observed test RMSE ($3.54), although its improvement over full linear regression ($3.82) was relatively modest, about 7.5%. The results demonstrate the value of feature engineering, benchmarking, and adapting pretrained models to tabular regression tasks. It also raised a few questions and future steps that we believe are worth exploring:
+
+### 1. Did pretraining actually help?
+
+Our fine-tuned network outperformed linear regression, but we cannot yet say why. The improvement could come from the pretrained weights, which already encode patterns learned from other taxi rides, or simply from the fact that a neural network can model nonlinear relationships that linear regression cannot.
+
+To separate these effects, we would train an identical network from scratch: the same architecture (embeddings, two hidden layers of 200 and 100 units, dropout of 0.4), the same optimizer, learning rate, batch size, and number of epochs, but with randomly initialized weights instead of the downloaded ones. Comparing the two on the same test set would show what pretraining contributes:
+
+- If the from-scratch network performs about as well as the fine-tuned one, the gain over linear regression comes from the neural network itself, and pretraining added little.
+- If the from-scratch network performs noticeably worse, or needs many more epochs to reach the same RMSE, the pretrained weights provided a useful starting point.
+
+Because a single training run can vary, we would repeat both versions with several random seeds and compare the average test RMSE.
+
+### 2. Adding year to the neural network
+
+Fares changed substantially over our time period. In the full linear regression, trips in 2013–2015 cost about $2.10–$2.40 more than comparable trips in 2009, holding distance and other features constant, with the largest jump between 2012 and 2013. This is consistent with the NYC taxi fare increase in late 2012. The pretrained network does not use year at all, so it must treat a 2009 ride and a 2015 ride over the same distance as having the same expected fare. This means our model comparison slightly favors linear regression, and the network's errors likely include a systematic gap between earlier and later years.
+
+We would add year information to the network in one of two ways:
+
+- **A single indicator** for trips after the fare increase, which captures the main change with one extra input.
+- **Year as a category**, using a new embedding like the existing ones for hour and weekday, which lets the model learn a separate effect for each year.
+
+Either change adds inputs to the network's first layer. To keep the pretrained knowledge, we would copy the existing weights into the larger layer and start the weights for the new inputs at zero, so the model initially behaves exactly like the original and then learns how much year matters during fine-tuning. We would also check the result by comparing average errors by year before and after the change.
+
+### 3. Airport trips and flat fares
+
+Our predicted-vs-actual plot shows that the model is most accurate for low fares and tends to underestimate expensive trips. Our fare-vs-distance plot points to one likely cause: a horizontal band of fares around $50, which we believe reflects the flat fare between JFK airport and Manhattan. A flat fare does not depend on distance in the way metered fares do, so a model that relies mainly on distance will predict these trips poorly.
+
+We would add features that let the models recognize airport trips directly:
+
+- The distance from the pickup and dropoff points to each of the three major airports (JFK, LaGuardia, and Newark).
+- An indicator for whether a trip starts or ends within a short distance of JFK, along with whether the other end is in Manhattan.
+
+We would then compare test RMSE separately for airport and non-airport trips. If the new features mainly reduce errors on airport trips, it would confirm that flat fares are a major source of the remaining error. Because these features make the relationship between location and fare more complex, we would also test them with a gradient-boosted tree model, which handles this kind of rule-based pattern well and would serve as a strong additional benchmark.
+
+### 4. Testing on future rides
+
+We split our data randomly, so the training and test sets both contain rides from every year between 2009 and 2015. This tests how well the models predict new rides from the same period, but not how they would perform on rides from a later period, which is what a real fare-prediction tool would need to do.
+
+We would instead use a chronological split: train on rides from 2009–2013 and test on rides from 2014–2015. We expect test RMSE to be higher under this split, especially for models without year information, because the test period has higher fares than most of the training data. The size of that increase would show how much our current results depend on the model having seen rides from the same years.
+
+A chronological split would also address a limitation we could not resolve. We do not know exactly which rides the pretrained model was trained on, and if any of them appear in our test set, the pretrained model's results could be overstated. Testing on a time period separate from the pretrained model's training data, or on a newer dataset entirely, would give a more reliable measure of how well the model generalizes.
+
 
 ## Repository Structure and Usage
 
