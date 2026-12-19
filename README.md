@@ -1,5 +1,4 @@
 # NYC Taxi Fare Prediction
-DB Final Project: Evelyn Zhang, Helen Deng, Grace Liu
 
 ## Project Overview
 
@@ -43,29 +42,19 @@ We calculated distance using the Haversine formula and extracted time-related fe
 
 ### Fare Distribution
 
-![Distribution of fares](figures/fare_distribution.png)
-
 The distribution is right-skewed, with most fares concentrated at lower prices. The average fare is $11.30, and the median is $8.50. A smaller number of expensive trips creates a long right tail.
 
 ### Fare vs. Distance
-
-![Fare vs distance](figures/fare_vs_distance.png)
 
 Distance has a strong positive correlation with fare (0.899), making it a particularly useful predictor. Horizontal clusters around $50 may reflect flat-rate airport trips, although the dataset does not explicitly identify them.
 
 ### Fare by Year
 
-![Average fare by year](figures/fare_by_year.png)
-
 Average fares increased from $9.94 in 2009 to $12.92 in 2015, an increase of approximately 30%.
 
 ### Fare by Hour and Day of Week
 
-![Average fare by hour](figures/fare_by_hour.png)
-
-The supplied hourly chart shows variation in average fares, including a pronounced peak around hour 5 of the original timestamp. This should not be interpreted as 5 a.m. New York local time without confirming the timestamp convention.
-
-![Average fare by weekday](figures/fare_by_weekday.png)
+Average fares show variation in average fares, including a pronounced peak around hour 5 of the original timestamp. This should not be interpreted as 5 a.m. New York local time without confirming the timestamp convention.
 
 Average fares are relatively consistent across weekdays, with Sunday having the highest average and Saturday the lowest. Passenger count also shows relatively small differences in average fares.
 
@@ -75,7 +64,7 @@ All models were evaluated on the same randomly selected 20% test set using a ran
 
 ### 1. Baseline Model
 
-Predicts the mean training-set fare for every trip, providing a benchmark for the other models.
+Predicts the mean training-set fare for every trip, providing a benchmark for the other models. The baseline does not use any trip-specific information. By comparing subsequent models against it, we can determine whether incorporating trip characteristics meaningfully improves prediction accuracy.
 
 ### 2. Linear Regression: Distance Only
 
@@ -83,13 +72,15 @@ Uses straight-line distance as the sole predictor. The fitted relationship is:
 
 `Predicted fare = 3.39 + 2.35 × distance (km)`
 
+The intercept represents the estimated fare at zero distance, while the slope indicates that each additional kilometer is associated with an estimated $2.35 increase in fare. This model tests how much predictive power distance provides on its own and offers an interpretable benchmark for more complex models.
+
 ### 3. Linear Regression: All Features
 
-Uses distance, coordinates, passenger count, and time-related variables. Categorical variables are one-hot encoded using a scikit-learn pipeline.
+Uses distance, coordinates, passenger count, and time-related variables. Categorical variables (hour, AM/PM, weekday, and year) are one-hot encoded using a scikit-learn pipeline, while numerical features are passed through unchanged. The pipeline is fitted on the training data and applied to the test data. Including these additional variables allows the model to capture differences in fares across locations and time periods that distance alone cannot explain.
 
 ### 4. Pretrained Hugging Face Neural Network
 
-We used [ash001/nyc-taxi-fare-regression-ann](https://huggingface.co/ash001/nyc-taxi-fare-regression-ann), a pretrained PyTorch model designed for NYC taxi fare regression. The network uses categorical embeddings, standardized numerical inputs, two hidden layers of 200 and 100 units, ReLU activation, batch normalization, and dropout of 0.4. We first evaluated its original weights and then fine-tuned it on our training set.
+We used [ash001/nyc-taxi-fare-regression-ann](https://huggingface.co/ash001/nyc-taxi-fare-regression-ann), a pretrained PyTorch model designed for NYC taxi fare regression. The network uses categorical embeddings, standardized numerical inputs, two hidden layers of 200 and 100 units, ReLU activation, batch normalization, and dropout of 0.4. We first evaluated its original weights without additional training to establish how well the pretrained model performed on our dataset. We then fine-tuned the network on our training set, updating its existing weights rather than training a new network from scratch. This approach allows us to assess whether adapting a pretrained model to our data improves prediction accuracy. Unlike linear regression, the neural network can learn nonlinear relationships and interactions between input features.
 
 Fine-tuning configuration:
 
@@ -99,9 +90,7 @@ Fine-tuning configuration:
 - Epochs: 10
 - Training objective: square root of mean squared error per batch
 
-![Training RMSE](figures/training_loss.png)
-
-Training RMSE decreased from $4.019 to $3.860 over ten epochs, with minor fluctuations.
+Training RMSE decreased from $4.019 to $3.860 over ten epochs, with minor fluctuations. This indicates that the network generally improved its fit to the training data. We evaluated the fine-tuned model on the same held-out test set as the other models to compare predictive performance; decreasing training error alone does not establish generalization.
 
 ## Results
 
@@ -113,15 +102,11 @@ Training RMSE decreased from $4.019 to $3.860 over ten epochs, with minor fluctu
 | Linear regression (all features) | 3.82 |
 | **Hugging Face (fine-tuned)** | **3.54** |
 
-![Model comparison](figures/model_comparison.png)
-
 The fine-tuned Hugging Face model performed best, reducing RMSE by approximately 62% relative to the baseline, 15% relative to the pretrained model, and 8% relative to the full linear regression model. Distance alone substantially improved predictions, while additional features and fine-tuning provided further gains.
 
 ### Predicted vs. Actual Fares
 
-![Predicted vs actual fares](figures/predicted_vs_actual.png)
-
-The red diagonal represents perfect predictions. Many observations cluster near this line, particularly for lower fares. Predictions are more dispersed for expensive trips, and the model tends to underestimate some high fares.
+Predicted fares generally align with actual fares, particularly for lower-priced trips. Predictions are more dispersed for expensive trips, and the model tends to underestimate some high fares.
 
 ## Limitations and Future Improvements
 
