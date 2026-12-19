@@ -7,7 +7,7 @@ This project uses machine learning to predict New York City taxi fares based on 
 
 **Research question:** How accurately can we predict the fare of a New York City taxi ride using information about where and when the trip takes place?
 
-We initially intended to predict Uber fares because of their variability. However, after exploring the dataset, we found that the pricing patterns resembled traditional taxi fares and shifted our focus to taxi fare prediction.
+We initially intended to predict Uber fares because of their variability. However, after exploring the dataset, we found that the pricing patterns resembled traditional taxi fares and shifted our focus to taxi fare prediction. Taxi fares in NYC are based on  a minimum fee, meter-based fee, slow-traffic charge, and mandatory tolls and fares.
 
 **Best result:** Our fine-tuned neural network achieved a test RMSE of **$3.54**, approximately 62% lower than the baseline.
 
