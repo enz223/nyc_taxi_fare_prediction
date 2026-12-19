@@ -1,4 +1,5 @@
 # NYC Taxi Fare Prediction
+Data Bootcamp Final Project: Evelyn Zhang, Helen Deng, Grace Liu
 
 ## Project Overview
 
