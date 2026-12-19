@@ -1,2 +1,157 @@
 # nyc_taxi_fare_prediction
 DB Final Project
+
+## Project Overview
+
+This project uses machine learning to predict New York City taxi fares based on pickup and dropoff locations, trip distance, passenger count, and time of travel. We compare traditional linear regression models with a pretrained artificial neural network from Hugging Face to determine whether fine-tuning improves prediction accuracy.
+
+**Research question:** How accurately can we predict the fare of a New York City taxi ride using information about where and when the trip takes place?
+
+We initially intended to predict Uber fares because of their variability. However, after exploring the dataset, we found that the pricing patterns resembled traditional taxi fares and shifted our focus to taxi fare prediction.
+
+**Best result:** Our fine-tuned neural network achieved a test RMSE of **$3.54**, approximately 62% lower than the baseline.
+
+## Dataset
+
+We used the [Uber Fares Dataset](https://www.kaggle.com/datasets/yasserh/uber-fares-dataset) from Kaggle, downloaded using `kagglehub`.
+
+- Original dataset: 200,000 observations and 9 columns
+- Cleaned dataset: 191,800 observations (95.9% retained)
+- Time period: 2009–2015
+- Target variable: `fare_amount` (USD)
+- Training set: 153,440 trips (80%)
+- Test set: 38,360 trips (20%)
+
+### Data Cleaning and Feature Engineering
+
+We removed unnecessary identifier columns, missing values, unrealistic fares and passenger counts, and trips outside the NYC area. We retained fares between $2.50 and $200, passenger counts between 1 and 6, and trips with straight-line distances greater than 0.1 km.
+
+We calculated distance using the Haversine formula and extracted time-related features from pickup timestamps.
+
+| Feature | Description |
+| --- | --- |
+| `pickup_latitude`, `pickup_longitude` | Starting coordinates |
+| `dropoff_latitude`, `dropoff_longitude` | Destination coordinates |
+| `passenger_count` | Number of passengers |
+| `dist_km` | Straight-line distance in kilometers |
+| `Hour` | Hour of pickup |
+| `AMorPM` | Morning or afternoon/evening indicator |
+| `Weekday` | Day of the week |
+| `Year` | Year of the trip (used in full linear regression, not the neural network) |
+
+## Exploratory Data Analysis
+
+### Fare Distribution
+
+![Distribution of fares](figures/fare_distribution.png)
+
+The distribution is right-skewed, with most fares concentrated at lower prices. The average fare is $11.30, and the median is $8.50. A smaller number of expensive trips creates a long right tail.
+
+### Fare vs. Distance
+
+![Fare vs distance](figures/fare_vs_distance.png)
+
+Distance has a strong positive correlation with fare (0.899), making it a particularly useful predictor. Horizontal clusters around $50 may reflect flat-rate airport trips, although the dataset does not explicitly identify them.
+
+### Fare by Year
+
+![Average fare by year](figures/fare_by_year.png)
+
+Average fares increased from $9.94 in 2009 to $12.92 in 2015, an increase of approximately 30%.
+
+### Fare by Hour and Day of Week
+
+![Average fare by hour](figures/fare_by_hour.png)
+
+The supplied hourly chart shows variation in average fares, including a pronounced peak around hour 5 of the original timestamp. This should not be interpreted as 5 a.m. New York local time without confirming the timestamp convention.
+
+![Average fare by weekday](figures/fare_by_weekday.png)
+
+Average fares are relatively consistent across weekdays, with Sunday having the highest average and Saturday the lowest. Passenger count also shows relatively small differences in average fares.
+
+## Modeling Methodology
+
+All models were evaluated on the same randomly selected 20% test set using a random seed of 42. We used root mean squared error (RMSE), measured in dollars, as the evaluation metric. Lower RMSE indicates better predictive performance and penalizes larger errors more heavily.
+
+### 1. Baseline Model
+
+Predicts the mean training-set fare for every trip, providing a benchmark for the other models.
+
+### 2. Linear Regression: Distance Only
+
+Uses straight-line distance as the sole predictor. The fitted relationship is:
+
+`Predicted fare = 3.39 + 2.35 × distance (km)`
+
+### 3. Linear Regression: All Features
+
+Uses distance, coordinates, passenger count, and time-related variables. Categorical variables are one-hot encoded using a scikit-learn pipeline.
+
+### 4. Pretrained Hugging Face Neural Network
+
+We used [ash001/nyc-taxi-fare-regression-ann](https://huggingface.co/ash001/nyc-taxi-fare-regression-ann), a pretrained PyTorch model designed for NYC taxi fare regression. The network uses categorical embeddings, standardized numerical inputs, two hidden layers of 200 and 100 units, ReLU activation, batch normalization, and dropout of 0.4. We first evaluated its original weights and then fine-tuned it on our training set.
+
+Fine-tuning configuration:
+
+- Optimizer: Adam
+- Learning rate: 0.001
+- Batch size: 512
+- Epochs: 10
+- Training objective: square root of mean squared error per batch
+
+![Training RMSE](figures/training_loss.png)
+
+Training RMSE decreased from $4.019 to $3.860 over ten epochs, with minor fluctuations.
+
+## Results
+
+| Model | Test RMSE ($) |
+| --- | ---: |
+| Baseline | 9.37 |
+| Hugging Face (pretrained) | 4.14 |
+| Linear regression (distance only) | 4.05 |
+| Linear regression (all features) | 3.82 |
+| **Hugging Face (fine-tuned)** | **3.54** |
+
+![Model comparison](figures/model_comparison.png)
+
+The fine-tuned Hugging Face model performed best, reducing RMSE by approximately 62% relative to the baseline, 15% relative to the pretrained model, and 8% relative to the full linear regression model. Distance alone substantially improved predictions, while additional features and fine-tuning provided further gains.
+
+### Predicted vs. Actual Fares
+
+![Predicted vs actual fares](figures/predicted_vs_actual.png)
+
+The red diagonal represents perfect predictions. Many observations cluster near this line, particularly for lower fares. Predictions are more dispersed for expensive trips, and the model tends to underestimate some high fares.
+
+## Limitations and Future Improvements
+
+- The data covers 2009–2015 and may not reflect current taxi prices or Uber surge pricing.
+- Haversine distance measures straight-line distance rather than actual driving distance.
+- Traffic, trip duration, tolls, and weather are not explicitly included.
+- The fixed four-hour timestamp shift used to match the pretrained model does not account for seasonal daylight-saving changes.
+- The neural network does not include year, despite historical fare changes.
+- The pretrained model's training-data overlap with our test set has not been verified. Future work should use an independent dataset and a chronological test split to assess generalization.
+
+## Conclusion
+
+Distance is a strong predictor of NYC taxi fares, and linear regression provides a competitive and interpretable approach. Fine-tuning a pretrained neural network produced the lowest observed test RMSE, although its improvement over full linear regression was relatively modest. The results demonstrate the value of feature engineering, benchmarking, and adapting pretrained models to tabular regression tasks.
+
+## Repository Structure and Usage
+
+| File | Purpose |
+| --- | --- |
+| [`01_eda_1.ipynb`](01_eda_1.ipynb) | Data loading, cleaning, feature engineering, and exploratory analysis |
+| [`02_modeling1.ipynb`](02_modeling1.ipynb) | Model training, fine-tuning, evaluation, and comparison |
+| `figures/` | Visualizations generated by the notebooks |
+| `README.md` | Project documentation |
+
+Install the required Python libraries:
+
+```bash
+pip install kagglehub pandas numpy matplotlib scikit-learn torch huggingface_hub
+```
+
+Run the EDA notebook first, followed by the modeling notebook. Both notebooks download the dataset directly from Kaggle, and the modeling notebook downloads the pretrained network from Hugging Face.
+
+- [Open EDA in Google Colab](https://colab.research.google.com/github/enz223/nyc_taxi_fare_prediction/blob/main/01_eda_1.ipynb)
+- [Open modeling in Google Colab](https://colab.research.google.com/github/enz223/nyc_taxi_fare_prediction/blob/main/02_modeling1.ipynb)
